@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- SadaTV adaptive icon foreground (strictly within 66x66dp safe zone [21..87], r<=28.1) -->
+    <!-- Outer radiating broadcast signal arc -->
+    <path
+        android:fillColor="#FF67E8F9"
+        android:pathData="M42.81,30.70A15.55,15.55 0 0,1 65.19,30.70A1.55,1.55 0 0,1 62.96,32.85A12.45,12.45 0 0,0 45.04,32.85A1.55,1.55 0 0,1 42.81,30.70Z" />
+    <!-- Inner radiating broadcast signal arc -->
+    <path
+        android:fillColor="#FF67E8F9"
+        android:pathData="M47.23,34.49A9.75,9.75 0 0,1 60.77,34.49A1.55,1.55 0 0,1 58.62,36.72A6.65,6.65 0 0,0 49.38,36.72A1.55,1.55 0 0,1 47.23,34.49Z" />
+    <!-- Rounded broadcast TV frame -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M36.00,39.50L72.00,39.50C76.14,39.50 79.50,42.86 79.50,47.00L79.50,64.00C79.50,68.14 76.14,71.50 72.00,71.50L36.00,71.50C31.86,71.50 28.50,68.14 28.50,64.00L28.50,47.00C28.50,42.86 31.86,39.50 36.00,39.50ZM36.60,43.80C34.50,43.80 32.80,45.50 32.80,47.60L32.80,63.40C32.80,65.50 34.50,67.20 36.60,67.20L71.40,67.20C73.50,67.20 75.20,65.50 75.20,63.40L75.20,47.60C75.20,45.50 73.50,43.80 71.40,43.80L36.60,43.80Z" />
+    <!-- Dual-signal channel grid bars -->
+    <path
+        android:fillColor="#FF67E8F9"
+        android:pathData="M39.20,49.40L43.60,49.40C44.70,49.40 45.60,50.30 45.60,51.40C45.60,52.50 44.70,53.40 43.60,53.40L39.20,53.40C38.10,53.40 37.20,52.50 37.20,51.40C37.20,50.30 38.10,49.40 39.20,49.40Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M39.20,57.60L43.60,57.60C44.70,57.60 45.60,58.50 45.60,59.60C45.60,60.70 44.70,61.60 43.60,61.60L39.20,61.60C38.10,61.60 37.20,60.70 37.20,59.60C37.20,58.50 38.10,57.60 39.20,57.60Z" />
+    <!-- Centered rounded play prism -->
+    <path
+        android:fillColor="#FFE0F2FE"
+        android:pathData="M53.12,50.19Q53.12,47.05 55.83,48.64L64.87,53.95Q67.52,55.50 64.87,57.05L55.83,62.36Q53.12,63.95 53.12,60.81L53.12,50.19Z" />
+    <!-- Dual-segment broadcast stand -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M42.20,74.80L50.50,74.80C51.44,74.80 52.20,75.56 52.20,76.50C52.20,77.44 51.44,78.20 50.50,78.20L42.20,78.20C41.26,78.20 40.50,77.44 40.50,76.50C40.50,75.56 41.26,74.80 42.20,74.80Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M57.50,74.80L65.80,74.80C66.74,74.80 67.50,75.56 67.50,76.50C67.50,77.44 66.74,78.20 65.80,78.20L57.50,78.20C56.56,78.20 55.80,77.44 55.80,76.50C55.80,75.56 56.56,74.80 57.50,74.80Z" />
+</vector>

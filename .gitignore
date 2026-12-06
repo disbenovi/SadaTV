@@ -1,0 +1,48 @@
+# Reference binaries & untrusted static artifacts (NEVER commit)
+reference/
+*.apk
+*.xapk
+*.aab
+*.apks
+*.dex
+*.so
+
+# Local user-space toolchains & vendor SDKs
+Vendor/
+.android-sdk/
+local.properties
+
+# Rust build artifacts
+target/
+**/target/
+
+# Android / Gradle build artifacts
+.gradle/
+build/
+**/build/
+captures/
+.cxx/
+.externalNativeBuild/
+
+# Signing keys, secrets, and environment files (NEVER commit)
+*.jks
+*.keystore
+*.pass
+*.pem
+*.key
+*.p12
+.env
+.env.*
+keystore.properties
+
+# IDE & OS clutter
+.idea/
+*.iml
+.vscode/
+.DS_Store
+*.swp
+*.tmp
+
+# Python bytecode
+__pycache__/
+*.pyc

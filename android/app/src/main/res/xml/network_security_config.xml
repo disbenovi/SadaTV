@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  OS transport permits cleartext so per-playlist allow_cleartext_http controls
+  in Rust (reqwest) and Kotlin (OkHttp) act as the single authoritative policy gate.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

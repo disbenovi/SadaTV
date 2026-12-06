@@ -1,0 +1,167 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v0.1.2). Defaults to ref name.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK 36, build-tools 36.0.0, and NDK 27.2.12479018
+        run: |
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "${SDKMANAGER}" --licenses >/dev/null || true
+          "${SDKMANAGER}" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "${ANDROID_HOME}/build-tools/36.0.0" >> "$GITHUB_PATH"
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates
+
+      - name: Install cargo-ndk
+        run: |
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            cargo install cargo-ndk --locked
+          fi
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Rust arm64-v8a library and UniFFI bindings
+        run: bash tools/build-rust-android.sh
+
+      - name: Assemble Android release APK
+        run: bash tools/gradle.sh :app:assembleRelease
+
+      - name: Align, sign, verify, and checksum release APK
+        id: package
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+
+          RELEASE_TAG="${INPUT_TAG:-${GITHUB_REF_NAME}}"
+          VERSION="${RELEASE_TAG#v}"
+          OUT_DIR="${RUNNER_TEMP}/release-artifacts"
+          mkdir -p "${OUT_DIR}"
+
+          UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          if [[ ! -f "${UNSIGNED_APK}" ]]; then
+            UNSIGNED_APK="android/app/build/outputs/apk/release/app-release.apk"
+          fi
+          if [[ ! -f "${UNSIGNED_APK}" ]]; then
+            echo "Release APK not found under android/app/build/outputs/apk/release/" >&2
+            exit 1
+          fi
+
+          ALIGNED_APK="${OUT_DIR}/SadaTV-${VERSION}-arm64-v8a-aligned.apk"
+          FINAL_APK="${OUT_DIR}/SadaTV-${VERSION}-arm64-v8a.apk"
+          KEYSTORE_FILE="${RUNNER_TEMP}/release.keystore"
+
+          if [[ -n "${ANDROID_KEYSTORE_BASE64}" && -n "${ANDROID_KEYSTORE_PASS}" && -n "${ANDROID_KEY_ALIAS}" && -n "${ANDROID_KEY_PASS}" ]]; then
+            echo "Using persistent release signing keystore from GitHub Secrets."
+            printf '%s' "${ANDROID_KEYSTORE_BASE64}" | tr -d '\r\n ' | base64 --decode > "${KEYSTORE_FILE}"
+            KS_PASS="$(printf '%s' "${ANDROID_KEYSTORE_PASS}" | tr -d '\r\n')"
+            KEY_ALIAS="$(printf '%s' "${ANDROID_KEY_ALIAS}" | tr -d '\r\n')"
+            KEY_PASS="$(printf '%s' "${ANDROID_KEY_PASS}" | tr -d '\r\n')"
+            EPHEMERAL_KEY="false"
+          else
+            echo "Release signing secrets missing; generating ephemeral PKCS12 keystore."
+            KS_PASS="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
+            KEY_ALIAS="sadatv-ci"
+            KEY_PASS="${KS_PASS}"
+            keytool -genkeypair -v \
+              -keystore "${KEYSTORE_FILE}" \
+              -storetype PKCS12 \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 365 \
+              -alias "${KEY_ALIAS}" \
+              -storepass "${KS_PASS}" \
+              -keypass "${KEY_PASS}" \
+              -dname "CN=SadaTV CI, O=SadaTV" >/dev/null 2>&1
+            EPHEMERAL_KEY="true"
+          fi
+
+          export KS_PASS KEY_PASS
+          zipalign -p -f -v 4 "${UNSIGNED_APK}" "${ALIGNED_APK}" >/dev/null
+          apksigner sign \
+            --ks "${KEYSTORE_FILE}" \
+            --ks-key-alias "${KEY_ALIAS}" \
+            --ks-pass "env:KS_PASS" \
+            --key-pass "env:KEY_PASS" \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "${FINAL_APK}" \
+            "${ALIGNED_APK}"
+
+          rm -f "${KEYSTORE_FILE}" "${ALIGNED_APK}" "${FINAL_APK}.idsig"
+
+          apksigner verify --verbose "${FINAL_APK}"
+          python3 tools/verify_apk.py "${FINAL_APK}" --verify-signature
+
+          (cd "${OUT_DIR}" && sha256sum "$(basename "${FINAL_APK}")" > "$(basename "${FINAL_APK}").sha256")
+
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "apk_path=${FINAL_APK}" >> "$GITHUB_OUTPUT"
+          echo "sha_path=${FINAL_APK}.sha256" >> "$GITHUB_OUTPUT"
+          echo "ephemeral_key=${EPHEMERAL_KEY}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release (Persistent Key)
+        if: steps.package.outputs.ephemeral_key != 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.package.outputs.release_tag }}
+          generate_release_notes: true
+          files: |
+            ${{ steps.package.outputs.apk_path }}
+            ${{ steps.package.outputs.sha_path }}
+
+      - name: Publish GitHub Release (Ephemeral CI Key Warning)
+        if: steps.package.outputs.ephemeral_key == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.package.outputs.release_tag }}
+          generate_release_notes: true
+          body: |
+            > **Warning:** This APK was signed with an ephemeral CI key (`CN=SadaTV CI, O=SadaTV`) because persistent release signing secrets were not configured. It **cannot** be installed as an in-place upgrade over APKs signed with the official release key.
+          files: |
+            ${{ steps.package.outputs.apk_path }}
+            ${{ steps.package.outputs.sha_path }}

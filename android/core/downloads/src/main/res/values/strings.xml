@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads_notification_channel_name">Offline Downloads</string>
+    <string name="downloads_notification_channel_description">Background offline VOD downloads</string>
+</resources>
